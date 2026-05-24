@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>抜き径検索</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+      background: #f0f0f0;
+      color: #111;
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: white;
+      padding: 18px 16px 14px;
+      text-align: center;
+    }
+    header h1 { font-size: 20px; font-weight: bold; letter-spacing: 0.5px; }
+    header p { font-size: 12px; color: #8899bb; margin-top: 4px; }
+
+    .section {
+      padding: 16px;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .step-badge {
+      background: #e85c0a;
+      color: white;
+      font-size: 12px;
+      font-weight: bold;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #444;
+    }
+
+    /* 配管グリッド */
+    .pipe-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .pipe-btn {
+      background: white;
+      border: 2px solid #ddd;
+      border-radius: 12px;
+      padding: 16px 10px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #111;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.4;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .pipe-btn .sub {
+      display: block;
+      font-size: 11px;
+      color: #888;
+      font-weight: normal;
+      margin-top: 2px;
+    }
+    .pipe-btn.selected {
+      background: #1a1a2e;
+      border-color: #1a1a2e;
+      color: white;
+    }
+    .pipe-btn.selected .sub { color: #7799cc; }
+
+    /* 呼び径グリッド */
+    .size-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .size-btn {
+      background: white;
+      border: 2px solid #ddd;
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 20px;
+      font-weight: bold;
+      color: #111;
+      cursor: pointer;
+      min-width: 70px;
+      text-align: center;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .size-btn.selected {
+      background: #e85c0a;
+      border-color: #e85c0a;
+      color: white;
+    }
+
+    /* 結果カード */
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .result-card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .result-card.full { grid-column: 1 / -1; }
+    .result-card.accent-orange { border-top: 4px solid #e85c0a; }
+    .result-card.accent-green  { border-top: 4px solid #2d8c4e; }
+    .result-card.accent-blue   { border-top: 4px solid #1a1a2e; }
+
+    .result-label {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+    .result-value {
+      font-size: 30px;
+      font-weight: bold;
+      color: #1a1a2e;
+      line-height: 1;
+    }
+    .result-value.orange { color: #e85c0a; }
+    .result-value.green  { color: #2d8c4e; }
+
+    .tool-table { width: 100%; border-collapse: collapse; }
+    .tool-table tr:not(:last-child) td { border-bottom: 1px solid #f0f0f0; }
+    .tool-table td {
+      padding: 8px 0;
+      font-size: 14px;
+    }
+    .tool-table td:first-child { color: #666; font-size: 12px; width: 90px; }
+    .tool-table td:last-child  { font-weight: bold; text-align: right; font-size: 15px; }
+
+    .note {
+      font-size: 11px;
+      color: #aaa;
+      padding: 12px 16px 0;
+      line-height: 1.6;
+    }
+
+    .divider { height: 8px; background: #e8e8e8; }
+
+    #step2 { display: none; }
+    #resultArea { display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ 抜き径検索</h1>
+  <p>配管貫通・ホールソー径 即検索ツール</p>
+</header>
+
+<!-- STEP 1: 配管種類 -->
+<div class="section" id="step1">
+  <div class="step-header">
+    <div class="step-badge">1</div>
+    <div class="step-title">配管の種類を選ぶ</div>
+  </div>
+  <div class="pipe-grid">
+    <button class="pipe-btn" onclick="selectPipe(this,'G')">G管<span class="sub">厚鋼電線管</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'E')">E管<span class="sub">薄鋼電線管</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'PF')">PF管<span class="sub">可とう電線管</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'CD')">CD管<span class="sub">可とう電線管</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'FEP')">FEP管<span class="sub">波付硬質管</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'VE')">VE管<span class="sub">硬質塩ビ電線管</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'MF')">マシンフレキ<span class="sub">白</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'BF')">フレキ<span class="sub">黒</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'PR')">プリカ<span class="sub">プリカチューブ</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'WP')">防水プリカ<span class="sub">防水プリカチューブ</span></button>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- STEP 2: 呼び径 -->
+<div class="section" id="step2">
+  <div class="step-header">
+    <div class="step-badge">2</div>
+    <div class="step-title">呼び径を選ぶ</div>
+  </div>
+  <div class="size-grid" id="sizeGrid"></div>
+</div>
+
+<div class="divider" id="dividerResult" style="display:none"></div>
+
+<!-- RESULT -->
+<div id="resultArea">
+  <div class="section">
+    <div class="result-grid">
+      <!-- 配管外径 -->
+      <div class="result-card full accent-blue">
+        <div class="result-label">配管外径</div>
+        <div class="result-value" id="rOD">—</div>
+      </div>
+      <!-- ジャストサイズ -->
+      <div class="result-card accent-orange">
+        <div class="result-label">ジャスト<br>（ぴったり）</div>
+        <div class="result-value orange" id="rJust">—</div>
+      </div>
+      <!-- 余裕サイズ -->
+      <div class="result-card accent-green">
+        <div class="result-label">余裕あり<br>（施工しやすい）</div>
+        <div class="result-value green" id="rClear">—</div>
+      </div>
+      <!-- 工具別 -->
+      <div class="result-card full">
+        <div class="result-label">工具別 推奨サイズ</div>
+        <table class="tool-table">
+          <tr><td>ホールソー</td><td id="tHole">—</td></tr>
+          <tr><td>コアドリル</td><td id="tCore">—</td></tr>
+          <tr><td>ギムネ</td><td id="tGimlet">—</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <p class="note">
+    ※ G管・E管はJIS規格値。フレキ・プリカ類はメーカーにより外径が異なる場合あります。<br>
+    ※ PF・CD・FEP・VE・フレキ類は目安値です。現場実測で確認してください。
+  </p>
+</div>
+
+<script>
+// ============================================================
+// 配管データ（外径 mm）
+// G管・E管はJIS C8305規格値
+// その他はカタログ参照の目安値（メーカーにより差異あり）
+// ============================================================
+const PIPES = {
+  G: {
+    name: 'G管（厚鋼電線管）',
+    sizes: { 16:21.4, 22:26.6, 28:33.3, 36:41.9, 42:47.8, 54:59.6, 70:76.0, 82:88.5 }
+  },
+  E: {
+    name: 'E管（薄鋼電線管）',
+    sizes: { 19:19.1, 25:25.4, 31:31.8, 39:38.1, 51:50.8, 63:63.5, 75:76.3, 101:101.6 }
+  },
+  PF: {
+    name: 'PF管（PF-S 単層）',
+    sizes: { 14:21.5, 16:23.0, 22:30.5, 28:36.5, 36:45.5, 42:52.0, 54:64.5 }
+  },
+  CD: {
+    name: 'CD管',
+    sizes: { 14:19.0, 16:21.0, 22:27.5, 28:34.0, 36:42.0, 42:48.0, 54:60.0 }
+  },
+  FEP: {
+    name: 'FEP管（波付硬質管）',
+    sizes: { 30:40.0, 40:54.0, 50:65.0, 65:85.0, 80:102.0, 100:130.0, 125:160.0, 150:189.0 }
+  },
+  VE: {
+    name: 'VE管（硬質塩ビ電線管）',
+    sizes: { 14:18.0, 16:22.0, 22:26.0, 28:34.0, 36:42.0, 42:48.0, 54:60.0, 70:76.0, 82:89.0 }
+  },
+  MF: {
+    name: 'マシンフレキ（未来工業 MFP）',
+    sizes: { 12:17.7, 14:21.5, 16:23.0, 22:30.5, 28:36.5, 36:45.5, 42:52.0, 54:64.5, 70:81.0 }
+  },
+  BF: {
+    name: 'フレキ黒（A&Aテック AP3）',
+    sizes: { 10:13.8, 12:16.2, 16:20.2, 22:25.1, 28:31.2, 36:39.5, 42:44.2, 54:57.5, 70:69.3, 82:85.5 }
+  },
+  PR: {
+    name: 'プリカチューブ',
+    sizes: { 10:13.3, 12:16.1, 15:19.0, 17:21.5, 24:28.8, 30:34.9, 38:42.9, 50:54.9, 63:69.1, 76:82.9, 83:88.1, 101:107.3 }
+  },
+  WP: {
+    name: '防水プリカチューブ',
+    sizes: { 10:14.9, 12:17.7, 15:20.6, 17:23.1, 24:30.4, 30:36.5, 38:44.9, 50:56.9, 63:71.5, 76:85.3, 83:90.9, 101:110.1 }
+  }
+};
+
+// ホールソー標準サイズ（mm）
+const HOLE_SIZES = [14,16,17,18,19,20,21,22,24,25,27,28,29,30,32,33,35,38,40,44,45,50,52,56,60,64,65,68,70,75,76,80,83,85,89,100,105,110,114,127];
+
+// コアドリル標準サイズ（mm）
+const CORE_SIZES = [25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,120,130,150];
+
+function nextAvail(list, target) {
+  const found = list.find(s => s >= target);
+  return found ? `φ${found}` : `φ${Math.ceil(target)}以上`;
+}
+
+let curPipe = null;
+
+function selectPipe(btn, type) {
+  curPipe = type;
+  document.querySelectorAll('.pipe-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+
+  const grid = document.getElementById('sizeGrid');
+  grid.innerHTML = '';
+  Object.keys(PIPES[type].sizes).forEach(sz => {
+    const b = document.createElement('button');
+    b.className = 'size-btn';
+    b.textContent = sz;
+    b.onclick = () => selectSize(parseInt(sz), b);
+    grid.appendChild(b);
+  });
+
+  document.getElementById('step2').style.display = 'block';
+  document.getElementById('resultArea').style.display = 'none';
+  document.getElementById('dividerResult').style.display = 'none';
+  document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('selected'));
+
+  setTimeout(() => {
+    document.getElementById('step2').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 50);
+}
+
+function selectSize(size, btn) {
+  document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+
+  const od = PIPES[curPipe].sizes[size];
+
+  const justTarget  = od + 1.5;
+  const justNum     = HOLE_SIZES.find(s => s >= justTarget) || Math.ceil(justTarget);
+  const clearTarget = justNum + 5;
+
+  document.getElementById('rOD').textContent    = `φ${od} mm`;
+  document.getElementById('rJust').textContent  = `φ${justNum}`;
+  document.getElementById('rClear').textContent = nextAvail(HOLE_SIZES, clearTarget);
+
+  document.getElementById('tHole').textContent   = `φ${justNum} / ${nextAvail(HOLE_SIZES, clearTarget)}`;
+  document.getElementById('tCore').textContent   = `${nextAvail(CORE_SIZES, justTarget)} / ${nextAvail(CORE_SIZES, clearTarget)}`;
+  document.getElementById('tGimlet').textContent = `φ${Math.ceil(od + 3)} 程度`;
+
+  document.getElementById('dividerResult').style.display = 'block';
+  document.getElementById('resultArea').style.display = 'block';
+
+  setTimeout(() => {
+    document.getElementById('resultArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 50);
+}
+</script>
+</body>
+</html>
