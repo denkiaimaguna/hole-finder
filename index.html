@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>抜き径検索</title>
+  <title>配管外径一撃検索</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
@@ -169,7 +169,7 @@
 <body>
 
 <header>
-  <h1>⚡ 抜き径検索</h1>
+  <h1>⚡ 配管外径一撃検索</h1>
   <p>配管貫通・ホールソー径 即検索ツール</p>
 </header>
 
@@ -181,7 +181,7 @@
   </div>
   <div class="pipe-grid">
     <button class="pipe-btn" onclick="selectPipe(this,'G')">G管<span class="sub">厚鋼電線管</span></button>
-    <button class="pipe-btn" onclick="selectPipe(this,'E')">E管<span class="sub">薄鋼電線管</span></button>
+    <button class="pipe-btn" onclick="selectPipe(this,'E')">E管<span class="sub">ねじなし電線管</span></button>
     <button class="pipe-btn" onclick="selectPipe(this,'PF')">PF管<span class="sub">可とう電線管</span></button>
     <button class="pipe-btn" onclick="selectPipe(this,'CD')">CD管<span class="sub">可とう電線管</span></button>
     <button class="pipe-btn" onclick="selectPipe(this,'FEP')">FEP管<span class="sub">波付硬質管</span></button>
@@ -245,17 +245,30 @@
 <script>
 // ============================================================
 // 配管データ（外径 mm）
-// G管・E管はJIS C8305規格値
-// その他はカタログ参照の目安値（メーカーにより差異あり）
+//
+// 【G管・E管の出典】2026-08-06 に2つの資料と突き合わせて確定
+//   (1) JIS C 8305:2019 鋼製電線管 本文の寸法表
+//   (2) 日本シーム「各種電線管 外径比較表」カタログ資料 p.69
+//   両者は全サイズ一致した。
+//
+// ⚠️ それ以前は「JIS C8305規格値」とだけ書いてあり、実際には5値が規格と違っていた
+//    (G16 21.4 / G22 26.6 / G70 76.0 / G82 88.5 / E75 76.3)。
+//    出所が書かれていなかったため、誰も確かめられないまま残っていた。
+//
+// 正本はアプリ版 data/tools/hole-finder.ts。値を変える場合は必ずアプリ側を先に直すこと。
+//
+// その他の管種はカタログ参照の目安値（メーカーにより差異あり）
 // ============================================================
 const PIPES = {
   G: {
     name: 'G管（厚鋼電線管）',
-    sizes: { 16:21.4, 22:26.6, 28:33.3, 36:41.9, 42:47.8, 54:59.6, 70:76.0, 82:88.5, 104:113.4 }
+    sizes: { 16:21.0, 22:26.5, 28:33.3, 36:41.9, 42:47.8, 54:59.6, 70:75.2, 82:87.9, 92:100.7, 104:113.4 }
   },
+  // E管は「ねじなし電線管」。薄鋼電線管（C管）とは別規格で、ねじ切りをしないぶん
+  // C管より肉厚が薄い。呼びはどちらも外径基準だが混同すると別の管を発注することになる。
   E: {
-    name: 'E管（薄鋼電線管）',
-    sizes: { 19:19.1, 25:25.4, 31:31.8, 39:38.1, 51:50.8, 63:63.5, 75:76.3, 101:101.6 }
+    name: 'E管（ねじなし電線管）',
+    sizes: { 19:19.1, 25:25.4, 31:31.8, 39:38.1, 51:50.8, 63:63.5, 75:76.2, 101:101.6 }
   },
   PF: {
     name: 'PF管（PF-S 単層）',
@@ -335,15 +348,26 @@ function selectSize(size, btn) {
 
   const od = PIPES[curPipe].sizes[size];
 
+  // 管が通るだけの最小。+1.5 は管を差し込むための逃げ。
   const justTarget  = od + 1.5;
+  // 標準サイズに無い場合の計算値。次段(clearTarget)の基準にだけ使い、表示には出さない。
   const justNum     = HOLE_SIZES.find(s => s >= justTarget) || Math.ceil(justTarget);
+
+  // 余裕側。+5 は「丁寧に開けるため」ではなく後工程のための寸法。
+  // 隙間が無いとパテ・耐火処理の充填材を詰められず、区画貫通処理が成立しない。
+  // 現場では常に余裕側を使う（ユーザー(電気工事士)の証言・2026-08-06）。
+  // 🔴 工法によって必要な隙間が変わるかは未確認。詳細はアプリ版 data/tools/hole-finder.ts。
   const clearTarget = justNum + 5;
 
   document.getElementById('rOD').textContent    = `φ${od} mm`;
-  document.getElementById('rJust').textContent  = `φ${justNum}`;
+  // ホールソーの標準サイズはφ127が最大。それを超える管(FEP100/125/150等)では
+  // 該当する工具が無いため、計算値を断定せず nextAvail に「〜以上」を付けさせる。
+  // 以前は「ジャスト」だけが `φ132` のように断定し、「余裕あり」は「φ137以上」と
+  // 表記する不整合があった。存在しない工具径を指示させないための修正。
+  document.getElementById('rJust').textContent  = nextAvail(HOLE_SIZES, justTarget);
   document.getElementById('rClear').textContent = nextAvail(HOLE_SIZES, clearTarget);
 
-  document.getElementById('tHole').textContent   = `φ${justNum} / ${nextAvail(HOLE_SIZES, clearTarget)}`;
+  document.getElementById('tHole').textContent   = `${nextAvail(HOLE_SIZES, justTarget)} / ${nextAvail(HOLE_SIZES, clearTarget)}`;
   document.getElementById('tCore').textContent   = `${nextAvail(CORE_SIZES, justTarget)} / ${nextAvail(CORE_SIZES, clearTarget)}`;
   document.getElementById('tGimlet').textContent = `φ${Math.ceil(od + 3)} 程度`;
 
